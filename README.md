@@ -65,6 +65,22 @@ skipped: 8   (submenu / no-command)
 2. 插件页应显示标题「用其他应用打开」与上面的描述，以及 `icon.svg` 图标。
 3. 在**新会话**里确认生效。
 
+## 安装
+
+```powershell
+# 从 GitHub 直接装
+dsh plugin --profile desktop add github:morning-start/dsh-open-with
+
+# 本地开发：把仓库挂进 profile
+dsh plugin --profile desktop add E:\Workplace\extension\dsh\dsh-open-with
+```
+
+装完在 **设置 › 打开方式** 里扫描并导入系统右键菜单项，会话标题旁的图标按钮即可使用。
+
+## 许可
+
+[MIT](LICENSE)
+
 ## 下一步
 
 - [x] 配置模型：应用列表（id / 名称 / 可执行文件 / 参数模板 / 启停）。

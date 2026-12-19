@@ -1,9 +1,22 @@
 {
   "name": "@morning-start/dsh-open-with",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Open session files, deliverables, and workspaces with external applications from DeepSeek Harness.",
+  "license": "MIT",
+  "author": "morning-start",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morning-start/dsh-open-with.git"
+  },
+  "homepage": "https://github.com/morning-start/dsh-open-with#readme",
+  "bugs": {
+    "url": "https://github.com/morning-start/dsh-open-with/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "keywords": [
     "dsh",
     "deepseek",
