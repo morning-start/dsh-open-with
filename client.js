@@ -407,6 +407,14 @@ window.__ModuleLoader__.load({
               key: app.id,
               style: { ...S.row, ...(app.enabled ? {} : S.rowDisabled) },
             },
+            h('img', {
+              src: `${BASE}/icon/${encodeURIComponent(app.id)}`,
+              width: 22,
+              height: 22,
+              alt: '',
+              style: { width: 22, height: 22, flex: 'none', borderRadius: 4 },
+              onError: (event) => { event.currentTarget.style.visibility = 'hidden'; },
+            }),
             h('div', { style: S.grow },
               h('div', { style: S.name }, app.label),
               h('div', { style: S.path }, `${app.executable} ${(app.args ?? []).join(' ')}`)),
@@ -553,14 +561,17 @@ window.__ModuleLoader__.load({
           open ? h('div', { ref: menuRef, style: menuStyle, role: 'menu' }, ...items) : null);
       }
 
-      function SectionIcon() {
+      function SectionIcon(props) {
+        const size = (props && props.size) || 16;
         return h('svg', {
-          width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+          width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
           strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
         },
-        h('path', { d: 'M14 3h7v7' }),
-        h('path', { d: 'M21 3 11 13' }),
-        h('path', { d: 'M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5' }));
+        h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 2 }),
+        h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 2 }),
+        h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 2 }),
+        h('path', { d: 'M14 21 21 14' }),
+        h('path', { d: 'M15.5 14 H21 V19.5' }));
       }
 
       /** One row in the file panel's tab menu: "open this workspace with X". */
@@ -618,7 +629,8 @@ window.__ModuleLoader__.load({
         try {
           ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
             name: 'settings.section.icon',
-            key: 'open-with',
+            id: 'open-with',
+            order: 60,
           }, SectionIcon));
         } catch {
           // The icon hole is optional; the page works without it.
