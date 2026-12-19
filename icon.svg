@@ -6,14 +6,11 @@
     </linearGradient>
   </defs>
   <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#open-with-bg)"/>
-  <rect x="16" y="18" width="22" height="28" rx="3.5" fill="#ffffff" opacity="0.95"/>
-  <g stroke="#7fb2ff" stroke-width="2.2" stroke-linecap="round">
-    <line x1="21" y1="27" x2="33" y2="27"/>
-    <line x1="21" y1="33" x2="33" y2="33"/>
-    <line x1="21" y1="39" x2="28" y2="39"/>
-  </g>
-  <g stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M33 35 L47 21"/>
-    <path d="M38.5 20 L48 20 L48 29.5"/>
+  <g fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="13" y="13" width="14" height="14" rx="4"/>
+    <rect x="37" y="13" width="14" height="14" rx="4"/>
+    <rect x="13" y="37" width="14" height="14" rx="4"/>
+    <path d="M37 51 51 37"/>
+    <path d="M40 37 H51 V48"/>
   </g>
 </svg>

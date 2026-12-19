@@ -9,7 +9,13 @@
  * The Client half talks to the prefix route `/dsh-open-with`.
  */
 import schema from '@deepseek-ai/schemastery';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { mkdir, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { buildCandidates } from './src/candidates.mjs';
 import { launchApp } from './src/launch.mjs';
 import { readShellMenu } from './src/registry.mjs';
@@ -34,6 +40,51 @@ export const Config = schema.object({
 });
 
 const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
+const run = promisify(execFile);
+const ICON_DIR = join(tmpdir(), 'dsh-open-with-icons');
+
+/**
+ * Extract the icon Windows shows for one executable and cache it as a PNG.
+ * The cache key is the executable path; a stale icon after an upgrade is a
+ * cosmetic problem, not a correctness one, so the key ignores mtime.
+ *
+ * @param {string} executable
+ * @returns {Promise<Buffer | null>}
+ */
+async function iconFile(executable) {
+  const key = createHash('sha1').update(executable.toLowerCase()).digest('hex').slice(0, 20);
+  const png = join(ICON_DIR, `${key}.png`);
+  try {
+    return await readFile(png);
+  } catch {
+    // Not cached yet: extract below.
+  }
+  await mkdir(ICON_DIR, { recursive: true }).catch(() => {});
+  const quote = (value) => String(value).replace(/'/g, "''");
+  const script = [
+    'Add-Type -AssemblyName System.Drawing',
+    '$ErrorActionPreference = "Stop"',
+    'try {',
+    `  $i = [System.Drawing.Icon]::ExtractAssociatedIcon('${quote(executable)}')`,
+    '  if ($i -ne $null) {',
+    `    $b = $i.ToBitmap()`,
+    `    $b.Save('${quote(png)}', [System.Drawing.Imaging.ImageFormat]::Png)`,
+    '    $b.Dispose()',
+    '  }',
+    '} catch { }',
+  ].join('\n');
+  const powershell = join(SYSTEM_ROOT, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  try {
+    await run(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, timeout: 8000 });
+  } catch {
+    return null;
+  }
+  try {
+    return await readFile(png);
+  } catch {
+    return null;
+  }
+}
 
 /** First-run entries: enough to use the feature before scanning anything. */
 const BUILTIN_APPS = [
@@ -191,6 +242,24 @@ function createHandler(ctx, state, config) {
         await persist(apps);
         state.apps = apps;
         sendJson(response, 200, { apps, saved: true });
+        return;
+      }
+
+      if (route.startsWith('/icon/') && request.method === 'GET') {
+        const id = decodeURIComponent(route.slice('/icon/'.length));
+        const app = effective().find((candidate) => candidate.id === id);
+        const bytes = app ? await iconFile(app.executable) : null;
+        if (!bytes) {
+          response.writeHead(404, { 'cache-control': 'no-store' });
+          response.end();
+          return;
+        }
+        response.writeHead(200, {
+          'content-type': 'image/png',
+          'cache-control': 'public, max-age=86400',
+          'content-length': bytes.length,
+        });
+        response.end(bytes);
         return;
       }
 

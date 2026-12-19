@@ -139,7 +139,7 @@ window.__ModuleLoader__.load({
       error: { fontSize: 12, color: 'var(--dsw-alias-text-danger, #e5484d)' },
       ok: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, inherit)' },
       menu: {
-        position: 'fixed', minWidth: 220, maxWidth: 320, padding: 6, zIndex: 70,
+        position: 'fixed', minWidth: 176, maxWidth: 264, padding: 6, zIndex: 70,
         borderRadius: 10, border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.28))',
         background: 'var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1, #1f2024))',
         boxShadow: '0 12px 32px rgba(0,0,0,0.28)',
@@ -148,7 +148,8 @@ window.__ModuleLoader__.load({
       menuItem: {
         appearance: 'none', border: 'none', background: 'transparent', textAlign: 'left',
         color: 'var(--dsw-alias-label-primary, inherit)', padding: '7px 9px', borderRadius: 7,
-        fontSize: 12, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        fontSize: 12, cursor: 'pointer', overflow: 'hidden',
+        display: 'flex', alignItems: 'center', gap: 8, width: '100%',
       },
       headerButton: {
         appearance: 'none', border: '1px solid transparent', background: 'transparent',
@@ -156,7 +157,25 @@ window.__ModuleLoader__.load({
         display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px',
         fontSize: 12, cursor: 'pointer', lineHeight: 1,
       },
+      headerIconButton: {
+        appearance: 'none', border: '1px solid transparent', background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary, inherit)', borderRadius: 8,
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: 28, height: 28, padding: 0, cursor: 'pointer', lineHeight: 1,
+      },
     };
+
+    /** Menu rows show the app, not the sentence: drop 通过/在…中打开 wrappers. */
+    function shortLabel(label) {
+      const text = String(label ?? '').trim();
+      const stripped = text
+        .replace(/^通过\s*/, '')
+        .replace(/^在\s*/, '')
+        .replace(/\s*中打开$/, '')
+        .replace(/\s*打开$/, '')
+        .trim();
+      return stripped === '' ? text : stripped;
+    }
 
     function createComponents(ctx) {
       const readLang = () => {
@@ -498,11 +517,20 @@ window.__ModuleLoader__.load({
               key: app.id,
               type: 'button',
               style: S.menuItem,
-              title: app.executable,
+              title: `${app.label}\n${app.executable}`,
               onClick: () => run(app),
               onMouseEnter: (event) => { event.currentTarget.style.background = 'var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.16))'; },
               onMouseLeave: (event) => { event.currentTarget.style.background = 'transparent'; },
-            }, app.label));
+            },
+            h('img', {
+              src: `${BASE}/icon/${encodeURIComponent(app.id)}`,
+              width: 16,
+              height: 16,
+              alt: '',
+              style: { width: 16, height: 16, flex: 'none', borderRadius: 3 },
+              onError: (event) => { event.currentTarget.style.visibility = 'hidden'; },
+            }),
+            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, shortLabel(app.label))));
           }
         }
 
@@ -510,17 +538,18 @@ window.__ModuleLoader__.load({
           h('button', {
             ref: buttonRef,
             type: 'button',
-            style: S.headerButton,
+            style: S.headerIconButton,
             title: t('openWith'),
             'aria-label': t('openWith'),
             'aria-expanded': open,
             onClick: toggle,
           },
-          h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-            h('path', { d: 'M14 3h7v7' }),
-            h('path', { d: 'M21 3 11 13' }),
-            h('path', { d: 'M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5' })),
-          h('span', { style: { whiteSpace: 'nowrap' } }, t('openWith'))),
+          h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+            h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 2 }),
+            h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 2 }),
+            h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 2 }),
+            h('path', { d: 'M14 21 21 14' }),
+            h('path', { d: 'M15.5 14 H21 V19.5' }))),
           open ? h('div', { ref: menuRef, style: menuStyle, role: 'menu' }, ...items) : null);
       }
 
