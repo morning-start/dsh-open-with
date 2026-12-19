@@ -68,12 +68,14 @@ skipped: 8   (submenu / no-command)
 ## 安装
 
 ```powershell
-# 从 GitHub 直接装
-dsh plugin --profile desktop add github:morning-start/dsh-open-with
+# 从 npm 装
+dsh plugin --profile desktop add @morning-start/dsh-open-with
 
 # 本地开发：把仓库挂进 profile
 dsh plugin --profile desktop add E:\Workplace\extension\dsh\dsh-open-with
 ```
+
+也可以从 GitHub 装未发布的分支：`dsh plugin --profile desktop add github:morning-start/dsh-open-with`。
 
 装完在 **设置 › 打开方式** 里扫描并导入系统右键菜单项，会话标题旁的图标按钮即可使用。
 
