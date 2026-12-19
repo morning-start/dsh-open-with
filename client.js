@@ -251,6 +251,7 @@ window.__ModuleLoader__.load({
           try {
             const result = await api('/save', { apps: next });
             setApps(result.apps ?? next);
+            window.dispatchEvent(new Event('dsh-open-with:changed'));
             setNotice(t('saved'));
             window.setTimeout(() => setNotice(''), 1600);
           } catch (failure) {
@@ -636,15 +637,36 @@ window.__ModuleLoader__.load({
           // The icon hole is optional; the page works without it.
         }
 
-        // The file panel's tab menu lists one row per configured app. Rows come
-        // from the Host config, so they are registered once the first state
-        // read answers; a later config edit needs a page reload to re-appear.
-        const rowDisposers = [];
-        api('/state').then((state) => {
-          const apps = (state.apps ?? []).filter((app) => app.enabled);
-          apps.forEach((app, index) => {
+        // The file panel's tab menu lists one row per configured app. The row
+        // set follows the Host config, so it is re-read whenever the settings
+        // page reports a save and whenever the window regains focus.
+        const rows = new Map();
+        let disposed = false;
+
+        const syncRows = async () => {
+          if (disposed) return;
+          let apps;
+          try {
+            const state = await api('/state');
+            apps = (state.apps ?? []).filter((app) => app.enabled);
+          } catch {
+            return;
+          }
+          if (disposed) return;
+          const wanted = new Set(apps.map((app) => app.id));
+          for (const [id, dispose] of rows) {
+            if (wanted.has(id)) continue;
             try {
-              rowDisposers.push(ctx.slots.inject('sidebar.right.tab.menu.item', () => ctx.slots.register({
+              dispose();
+            } catch {
+              // Already gone with the slot.
+            }
+            rows.delete(id);
+          }
+          apps.forEach((app, index) => {
+            if (rows.has(app.id)) return;
+            try {
+              rows.set(app.id, ctx.slots.inject('sidebar.right.tab.menu.item', () => ctx.slots.register({
                 name: 'sidebar.right.tab.menu.item',
                 id: `dsh-open-with:${app.id}`,
                 order: 100 + index,
@@ -654,17 +676,26 @@ window.__ModuleLoader__.load({
               // The panel may not exist in this composition.
             }
           });
-        }).catch(() => {
-          // No Host answer yet: the menu rows simply stay empty.
-        });
+        };
+
+        const onFocus = () => { void syncRows(); };
+        const onChanged = () => { void syncRows(); };
+        window.addEventListener('focus', onFocus);
+        window.addEventListener('dsh-open-with:changed', onChanged);
+        void syncRows();
+
         ctx.effect(() => () => {
-          for (const dispose of rowDisposers) {
+          disposed = true;
+          window.removeEventListener('focus', onFocus);
+          window.removeEventListener('dsh-open-with:changed', onChanged);
+          for (const dispose of rows.values()) {
             try {
               dispose();
             } catch {
               // Already gone with the slot.
             }
           }
+          rows.clear();
         }, 'dsh-open-with menu rows');
         void ID;
       },
