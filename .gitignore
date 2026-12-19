@@ -16,3 +16,6 @@ Thumbs.db
 # editor
 .vscode/
 .idea/
+
+# local sandbox profile used for manual checks
+.sandbox/

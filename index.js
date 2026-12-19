@@ -1,8 +1,253 @@
 /**
- * Host half of the dsh-open-with bundle.
+ * Host half of dsh-open-with.
  *
- * Planned responsibility: resolve a path the Client half asks for and launch
- * the configured external application for it. Nothing is registered yet, so
- * this module is a no-op that only proves the bundle row activates.
+ * Provides the three things the browser half cannot do itself:
+ *   1. read the Windows folder context menu (registry, through one PowerShell)
+ *   2. start an external application for a folder
+ *   3. persist the configured app list through the profile config editor
+ *
+ * The Client half talks to the prefix route `/dsh-open-with`.
  */
-export function apply() {}
+import schema from '@deepseek-ai/schemastery';
+import { existsSync } from 'node:fs';
+import { buildCandidates } from './src/candidates.mjs';
+import { launchApp } from './src/launch.mjs';
+import { readShellMenu } from './src/registry.mjs';
+
+export const name = 'dsh-open-with';
+export const inject = ['webServer'];
+
+const AppEntry = schema.object({
+  id: schema.string().required(),
+  label: schema.string().required(),
+  executable: schema.string().required(),
+  args: schema.array(schema.string()).default([]),
+  enabled: schema.boolean().default(true),
+  source: schema.union(['builtin', 'registry', 'manual']).default('manual'),
+  registryKey: schema.string().default(''),
+  hive: schema.string().default(''),
+  needsShell: schema.boolean().default(false),
+});
+
+export const Config = schema.object({
+  apps: schema.array(AppEntry).default([]),
+});
+
+const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
+
+/** First-run entries: enough to use the feature before scanning anything. */
+const BUILTIN_APPS = [
+  {
+    id: 'builtin-explorer',
+    label: '文件资源管理器',
+    executable: `${SYSTEM_ROOT}\\explorer.exe`,
+    args: ['{path}'],
+    enabled: true,
+    source: 'builtin',
+    needsShell: false,
+  },
+  {
+    id: 'builtin-cmd',
+    label: '命令提示符',
+    executable: `${SYSTEM_ROOT}\\System32\\cmd.exe`,
+    args: ['/s', '/k', 'pushd', '{path}'],
+    enabled: true,
+    source: 'builtin',
+    needsShell: false,
+  },
+  {
+    id: 'builtin-powershell',
+    label: 'PowerShell',
+    executable: `${SYSTEM_ROOT}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
+    args: ['-noexit', '-WorkingDirectory', '{path}'],
+    enabled: true,
+    source: 'builtin',
+    needsShell: false,
+  },
+];
+
+/** Fill missing fields and drop entries that cannot possibly launch. */
+export function normalizeApps(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry) => ({
+      id: String(entry.id ?? '').trim(),
+      label: String(entry.label ?? '').trim(),
+      executable: String(entry.executable ?? '').trim(),
+      args: Array.isArray(entry.args) ? entry.args.map((arg) => String(arg)) : [],
+      enabled: entry.enabled !== false,
+      source: ['builtin', 'registry', 'manual'].includes(entry.source) ? entry.source : 'manual',
+      registryKey: String(entry.registryKey ?? ''),
+      hive: String(entry.hive ?? ''),
+      needsShell: entry.needsShell === true,
+    }))
+    .filter((entry) => entry.id && entry.label && entry.executable);
+}
+
+/**
+ * Resolve the folder one session works in. The Client only ever sends a
+ * session id; it never gets to name an arbitrary path to launch.
+ */
+function sessionDirectory(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return undefined;
+  try {
+    const agent = ctx.get('agents')?.get(sessionId);
+    const session = agent?.session ?? agent;
+    const directory = ctx.get('workingDirectory');
+    if (!session || !directory) return undefined;
+    return directory.get(session) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readBody(request) {
+  return new Promise((resolve, reject) => {
+    /** @type {Buffer[]} */
+    const chunks = [];
+    let size = 0;
+    request.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 1_000_000) {
+        reject(new Error('request body too large'));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8').trim();
+      if (text === '') {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(text));
+      } catch (error) {
+        reject(new Error(`invalid JSON body: ${error.message}`));
+      }
+    });
+    request.on('error', reject);
+  });
+}
+
+function sendJson(response, status, body) {
+  const text = JSON.stringify(body);
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(text),
+  });
+  response.end(text);
+}
+
+/**
+ * @param {any} ctx
+ * @param {{ apps: any[] }} state
+ * @param {any} config
+ */
+function createHandler(ctx, state, config) {
+  const effective = () => (state.apps.length > 0 ? state.apps : BUILTIN_APPS);
+
+  const persist = async (apps) => {
+    const entry = ctx.fiber?.entry;
+    const editor = ctx.get('configEditor');
+    if (!entry || !editor) throw new Error('这个 profile 里无法保存配置');
+    await editor.edit(entry, (current) => ({ ...current, apps }));
+  };
+
+  return async function handle(request, response) {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const route = url.pathname.slice('/dsh-open-with'.length) || '/';
+    try {
+      if (route === '/state' && request.method === 'GET') {
+        sendJson(response, 200, {
+          apps: effective(),
+          configured: state.apps.length > 0,
+          builtins: BUILTIN_APPS,
+        });
+        return;
+      }
+
+      if (route === '/scan' && request.method === 'POST') {
+        const raw = await readShellMenu();
+        const known = new Set(effective().map((app) => app.id));
+        const result = buildCandidates(raw, process.cwd());
+        sendJson(response, 200, {
+          candidates: result.candidates.map((candidate) => ({
+            ...candidate,
+            imported: known.has(candidate.id),
+          })),
+          comHandlers: result.comHandlers,
+          skipped: result.skipped,
+        });
+        return;
+      }
+
+      if (route === '/save' && request.method === 'POST') {
+        const body = await readBody(request);
+        const apps = normalizeApps(body.apps);
+        await persist(apps);
+        state.apps = apps;
+        sendJson(response, 200, { apps, saved: true });
+        return;
+      }
+
+      if (route === '/launch' && request.method === 'POST') {
+        const body = await readBody(request);
+        const app = effective().find((candidate) => candidate.id === body.appId);
+        if (!app) {
+          sendJson(response, 404, { error: '这个启动项已经不存在了' });
+          return;
+        }
+        const path = sessionDirectory(ctx, body.sessionId);
+        if (!path || !existsSync(path)) {
+          sendJson(response, 409, { error: '拿不到这个会话的目录' });
+          return;
+        }
+        try {
+          const result = launchApp(app, { path });
+          sendJson(response, 200, { ok: true, path, pid: result.pid });
+        } catch (error) {
+          sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) });
+        }
+        return;
+      }
+
+      if (route === '/test' && request.method === 'POST') {
+        const body = await readBody(request);
+        const app = normalizeApps([{ ...body.app, id: 'test', label: body.app?.label || 'test' }])[0];
+        if (!app) {
+          sendJson(response, 400, { error: '程序路径为空' });
+          return;
+        }
+        const path = sessionDirectory(ctx, body.sessionId) ?? process.cwd();
+        try {
+          launchApp(app, { path });
+          sendJson(response, 200, { ok: true, path });
+        } catch (error) {
+          sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) });
+        }
+        return;
+      }
+
+      sendJson(response, 404, { error: `unknown route ${route}` });
+    } catch (error) {
+      sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+}
+
+/**
+ * @param {any} ctx
+ * @param {{ apps?: any[] }} config
+ */
+export function apply(ctx, config) {
+  const state = { apps: normalizeApps(config?.apps) };
+  const handler = createHandler(ctx, state, config);
+  ctx.effect(
+    () => ctx.webServer.register({ kind: 'prefix', path: '/dsh-open-with', auth: 'required', handler }),
+    'dsh-open-with web routes',
+  );
+}

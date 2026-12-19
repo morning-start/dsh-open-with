@@ -158,7 +158,9 @@ DSH 负责落盘、迁移和热更新。密钥类东西这里没有，不涉及 
 - [x] 扫描本机文件夹菜单，解析出可导入项，多级菜单/无命令/EXE 缺失都有明确原因。
 - [x] `%1`、`%V`、`%v.`、带引号路径、含空格的 EXE 都能正确切成 argv。
 - [x] 同一命令在 HKCU/HKLM 重复注册时只留一条。
-- [ ] 导入后在菜单里真的能打开文件夹（待 Host 通道 + Client UI）。
+- [x] 设置页扫描并导入右键菜单项，配置写入 profile 后仍然生效。
+- [x] Host 侧 `/test` 用 `cmd.exe /c exit` 验证过 spawn 链路。
+- [ ] 导入后在**带会话**的界面里点一次，确认目标目录正确。
 - [ ] 关闭启动项后菜单立即消失，重新开启后恢复。
 - [ ] 手动添加一个 EXE 并能带参数启动。
 
@@ -166,6 +168,9 @@ DSH 负责落盘、迁移和热更新。密钥类东西这里没有，不涉及 
 
 1. **发现与解析（已完成）**：`src/registry.mjs`、`src/command-line.mjs`、
    `src/candidates.mjs`、`src/launch.mjs`，9 个单测，`node scripts/probe-apps.mjs` 可在真机跑。
-2. Host 侧通道：Config 校验 + 启动服务，供 Client 调用。
-3. Client UI：设置页 + 会话菜单二级菜单。
-4. 联调：真机安装、点开一次、关一次。
+2. **Host 通道（已完成）**：`index.js` 注册 `/dsh-open-with` 前缀路由，负责扫描、
+   保存、启动与试跑；配置走 `configEditor.edit`。
+3. **设置页（已完成）**：`settings.section` 里的一页，扫描 → 勾选 → 导入 → 排序/启停/删除。
+4. **会话入口（已注册，未实测）**：`conversation.session.header.utilities` 一个按钮，
+   以及 `sidebar.right.tab.menu.item` 每个应用一行。
+5. 待办：配置变更后即时刷新菜单行；文件与 UWP 应用。
