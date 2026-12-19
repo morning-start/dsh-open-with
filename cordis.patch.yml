@@ -1,0 +1,6 @@
+# Bundle patch for dsh-open-with.
+# The Host half is a placeholder until the first capability lands; the Client
+# half carries the UI registrations.
+- insert:
+    - id: dsh-open-with
+      name: '@morning-start/dsh-open-with'

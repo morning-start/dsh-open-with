@@ -1,0 +1,45 @@
+{
+  "name": "@morning-start/dsh-open-with",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open session files, deliverables, and workspaces with external applications from DeepSeek Harness.",
+  "keywords": [
+    "dsh",
+    "deepseek",
+    "dsh-plugin",
+    "open-with"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "check:syntax": "node --check index.js && node --check client.js"
+  }
+}
