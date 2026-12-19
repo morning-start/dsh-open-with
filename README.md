@@ -3,8 +3,33 @@
 给 DeepSeek Harness 加一个「用外部应用打开」的入口：把会话里的文件、交付物，
 或者当前工作区目录，交给你自己配置的编辑器 / 终端 / 文件管理器打开。
 
-> 当前状态：**项目骨架**。包结构、清单、补丁、文案、图标、Git 仓库都已经就位，
-> 但 Host 与 Client 两半都还是空实现 —— 安装后能正常加载，暂时不会出现任何入口。
+> 当前状态：**发现层已完成，界面未接**。已经能从 Windows 文件夹右键菜单里
+> 读出可导入的「打开方式」候选并正确解析命令行；设置页与会话菜单还没做，
+> 所以安装后暂时看不到入口。设计见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+## 已经能做的事
+
+```powershell
+npm test                          # 9 个单测：命令行解析、占位符、去重、指纹
+node scripts/probe-apps.mjs .     # 打印本机文件夹菜单里能导入的动词
+```
+
+`probe` 的真实输出（本机）节选：
+
+```
+  在此处打开 Powershell 窗口(S)   Powershell  C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe
+    args: -noexit -WorkingDirectory {path}
+  Open Git Bash here               git_shell   C:\Program Files\Git\git-bash.exe
+    args: --cd={path}
+  WSL                              WSL         C:\WINDOWS\system32\wsl.exe
+    args: --cd {path}
+com handlers (read-only, not importable): 11
+skipped: 8   (submenu / no-command)
+```
+
+这条链路已经处理：`MUIVerb` 与 `@shell32.dll,-8506` 间接字符串、`&` 加速键、
+`%1 / %V / %v.` 占位符归一、裸命令名按 PATH 解析、HKCU 覆盖 HKLM、重复命令去重、
+多级菜单与无命令动词的显式跳过。
 
 ## 目录
 
@@ -16,6 +41,8 @@
 | `locale/en.json` / `locale/zh.json` | 插件页的标题与描述 |
 | `icon.svg` | 插件图标（原始绘制） |
 | `docs/` | 需要单独渲染的详细说明 |
+| `src/` | 发现、解析、启动的纯 Node 实现（无第三方依赖） |
+| `test/` | `node --test` 单测 |
 
 ## 清单要点
 
@@ -32,11 +59,12 @@
 
 ## 下一步
 
-- [ ] 定下配置模型：应用列表（id / 名称 / 可执行文件 / 参数模板）。
-- [ ] Host 半解析路径并真正启动进程，处理 Windows 与跨平台的引号、空格。
-- [ ] Client 半在文件与交付物的动作位注册「用其他应用打开」。
-- [ ] 补 `docs/DETAIL.md` 并在 locale 里用 `meta.detail` 指过去。
-- [ ] 写一个最小冒烟测试，覆盖配置校验与路径拼接。
+- [x] 配置模型：应用列表（id / 名称 / 可执行文件 / 参数模板 / 启停）。
+- [x] 右键菜单读取与导入候选（`src/registry.mjs`、`src/candidates.mjs`）。
+- [x] 启动语义：argv 直传、不拼 shell 字符串（`src/launch.mjs`）。
+- [ ] Host 通道：Config 校验 + 启动服务，供 Client 调用。
+- [ ] Client UI：设置页「打开方式」+ 会话菜单「在应用中打开 ›」。
+- [ ] 真机联调：导入 → 点开一次 → 关掉再开。
 
 ## 约定
 

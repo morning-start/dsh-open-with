@@ -12,6 +12,10 @@ workspaces to external applications.
 - `locale/en.json`, `locale/zh.json` — display metadata (`meta.title`,
   `meta.description`, optional `meta.detail`).
 - `icon.svg` — original artwork, exported as `./icon`.
+- `src/` — dependency-free Node modules: registry scan, command-line parsing,
+  candidate building, launching.
+- `test/` — `node --test` suites for the pure modules.
+- `docs/DESIGN.md` — the design this code follows.
 
 ## Rules
 
@@ -27,6 +31,8 @@ workspaces to external applications.
 
 ```powershell
 npm run check:syntax
+npm test
+npm run probe        # prints importable folder verbs on this machine
 ```
 
 ## Local install
