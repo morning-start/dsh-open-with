@@ -472,14 +472,19 @@ window.__ModuleLoader__.load({
           }
         }, []);
 
-        const toggle = useCallback(() => {
+        // Measure the button that was actually clicked. A detached ref (React
+        // re-mounted the node) reports a zero rect, which used to anchor the
+        // menu to the far left of the window.
+        const toggle = useCallback((event) => {
           const next = !open;
           setOpen(next);
-          if (next) {
-            const element = buttonRef.current;
-            setRect(element ? element.getBoundingClientRect() : null);
-            load();
-          }
+          if (!next) return;
+          const element = event?.currentTarget ?? buttonRef.current;
+          const box = element ? element.getBoundingClientRect() : null;
+          setRect(box && box.width > 0 && box.height > 0
+            ? { top: box.bottom, right: box.right }
+            : null);
+          load();
         }, [load, open]);
 
         useEffect(() => {
@@ -490,11 +495,18 @@ window.__ModuleLoader__.load({
             setOpen(false);
           };
           const onKey = (event) => { if (event.key === 'Escape') setOpen(false); };
+          const onResize = () => {
+            const element = buttonRef.current;
+            const box = element ? element.getBoundingClientRect() : null;
+            if (box && box.width > 0) setRect({ top: box.bottom, right: box.right });
+          };
           document.addEventListener('mousedown', onDown, true);
           document.addEventListener('keydown', onKey);
+          window.addEventListener('resize', onResize);
           return () => {
             document.removeEventListener('mousedown', onDown, true);
             document.removeEventListener('keydown', onKey);
+            window.removeEventListener('resize', onResize);
           };
         }, [open]);
 
@@ -509,9 +521,16 @@ window.__ModuleLoader__.load({
           }
         }, [props.sessionId]);
 
+        const MENU_WIDTH = 264;
+        const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth;
+        const rightEdge = viewportWidth - MENU_WIDTH - 8;
         const menuStyle = rect
-          ? { ...S.menu, top: Math.round(rect.bottom + 6), left: Math.round(Math.max(8, rect.right - 260)) }
-          : { ...S.menu, top: 64, right: 16 };
+          ? {
+            ...S.menu,
+            top: Math.round(rect.top + 6),
+            left: Math.round(Math.min(Math.max(8, rect.right - MENU_WIDTH), Math.max(8, rightEdge))),
+          }
+          : { ...S.menu, top: 56, left: Math.round(Math.max(8, rightEdge)) };
 
         const items = [];
         if (error) items.push(h('div', { key: 'err', style: { ...S.error, padding: '6px 9px' } }, error));
