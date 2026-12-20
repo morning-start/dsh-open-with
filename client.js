@@ -579,16 +579,17 @@ window.__ModuleLoader__.load({
           }
         }, [props.sessionId]);
 
-        const MENU_WIDTH = 264;
+        // Anchor the right edge, not the left: the menu sizes to its content,
+        // so subtracting a fixed width left a gap between the button and the
+        // menu that grew with the widest label.
         const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth;
-        const rightEdge = viewportWidth - MENU_WIDTH - 8;
         const menuStyle = rect
           ? {
             ...S.menu,
             top: Math.round(rect.top + 6),
-            left: Math.round(Math.min(Math.max(8, rect.right - MENU_WIDTH), Math.max(8, rightEdge))),
+            right: Math.round(Math.max(8, viewportWidth - rect.right)),
           }
-          : { ...S.menu, top: 56, left: Math.round(Math.max(8, rightEdge)) };
+          : { ...S.menu, top: 56, right: 16 };
 
         const items = [];
         if (error) items.push(h('div', { key: 'err', style: { ...S.error, padding: '6px 9px' } }, error));
