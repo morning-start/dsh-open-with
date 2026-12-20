@@ -37,6 +37,8 @@ const AppEntry = schema.object({
 
 export const Config = schema.object({
   apps: schema.array(AppEntry).default([]),
+  /** Id of the entry a double-click on the header button launches directly. */
+  defaultAppId: schema.string().default(''),
 });
 
 const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
@@ -200,12 +202,13 @@ function sendJson(response, status, body) {
  */
 function createHandler(ctx, state, config) {
   const effective = () => (state.apps.length > 0 ? state.apps : BUILTIN_APPS);
+  const defaultApp = () => effective().find((app) => app.id === state.defaultAppId);
 
-  const persist = async (apps) => {
+  const persist = async (apps, defaultAppId) => {
     const entry = ctx.fiber?.entry;
     const editor = ctx.get('configEditor');
     if (!entry || !editor) throw new Error('这个 profile 里无法保存配置');
-    await editor.edit(entry, (current) => ({ ...current, apps }));
+    await editor.edit(entry, (current) => ({ ...current, apps, defaultAppId }));
   };
 
   return async function handle(request, response) {
@@ -216,6 +219,7 @@ function createHandler(ctx, state, config) {
         sendJson(response, 200, {
           apps: effective(),
           configured: state.apps.length > 0,
+          defaultAppId: defaultApp()?.id ?? '',
           builtins: BUILTIN_APPS,
         });
         return;
@@ -239,9 +243,12 @@ function createHandler(ctx, state, config) {
       if (route === '/save' && request.method === 'POST') {
         const body = await readBody(request);
         const apps = normalizeApps(body.apps);
-        await persist(apps);
+        const requested = String(body.defaultAppId ?? '');
+        const defaultAppId = apps.some((app) => app.id === requested) ? requested : '';
+        await persist(apps, defaultAppId);
         state.apps = apps;
-        sendJson(response, 200, { apps, saved: true });
+        state.defaultAppId = defaultAppId;
+        sendJson(response, 200, { apps, defaultAppId, saved: true });
         return;
       }
 
@@ -265,7 +272,9 @@ function createHandler(ctx, state, config) {
 
       if (route === '/launch' && request.method === 'POST') {
         const body = await readBody(request);
-        const app = effective().find((candidate) => candidate.id === body.appId);
+        const app = body.appId === 'default'
+          ? defaultApp()
+          : effective().find((candidate) => candidate.id === body.appId);
         if (!app) {
           sendJson(response, 404, { error: '这个启动项已经不存在了' });
           return;
@@ -313,7 +322,7 @@ function createHandler(ctx, state, config) {
  * @param {{ apps?: any[] }} config
  */
 export function apply(ctx, config) {
-  const state = { apps: normalizeApps(config?.apps) };
+  const state = { apps: normalizeApps(config?.apps), defaultAppId: String(config?.defaultAppId ?? '') };
   const handler = createHandler(ctx, state, config);
   ctx.effect(
     () => ctx.webServer.register({ kind: 'prefix', path: '/dsh-open-with', auth: 'required', handler }),

@@ -48,6 +48,8 @@ window.__ModuleLoader__.load({
         saving: '保存中…',
         saved: '已保存',
         test: '试一下',
+        setDefault: '双击图标时用它打开',
+        isDefault: '默认',
         remove: '删除',
         up: '上移',
         down: '下移',
@@ -79,6 +81,8 @@ window.__ModuleLoader__.load({
         saving: 'Saving…',
         saved: 'Saved',
         test: 'Try it',
+        setDefault: 'Use this on double-click',
+        isDefault: 'Default',
         remove: 'Remove',
         up: 'Move up',
         down: 'Move down',
@@ -226,6 +230,7 @@ window.__ModuleLoader__.load({
       function SettingsSection() {
         const t = useT();
         const [apps, setApps] = useState(null);
+        const [defaultAppId, setDefaultAppId] = useState('');
         const [scan, setScan] = useState(null);
         const [selected, setSelected] = useState({});
         const [busy, setBusy] = useState('');
@@ -237,6 +242,7 @@ window.__ModuleLoader__.load({
           try {
             const state = await api('/state');
             setApps(state.apps ?? []);
+            setDefaultAppId(state.defaultAppId ?? '');
             setError('');
           } catch (failure) {
             setError(failure.message);
@@ -245,12 +251,13 @@ window.__ModuleLoader__.load({
 
         useEffect(() => { load(); }, [load]);
 
-        const persist = useCallback(async (next) => {
+        const persist = useCallback(async (nextApps, nextDefault = defaultAppId) => {
           setBusy('save');
           setError('');
           try {
-            const result = await api('/save', { apps: next });
-            setApps(result.apps ?? next);
+            const result = await api('/save', { apps: nextApps, defaultAppId: nextDefault });
+            setApps(result.apps ?? nextApps);
+            setDefaultAppId(result.defaultAppId ?? '');
             window.dispatchEvent(new Event('dsh-open-with:changed'));
             setNotice(t('saved'));
             window.setTimeout(() => setNotice(''), 1600);
@@ -259,7 +266,7 @@ window.__ModuleLoader__.load({
           } finally {
             setBusy('');
           }
-        }, [t]);
+        }, [defaultAppId, t]);
 
         const runScan = useCallback(async () => {
           setBusy('scan');
@@ -422,6 +429,11 @@ window.__ModuleLoader__.load({
             h(Button, { onClick: () => move(index, -1), title: t('up'), disabled: index === 0 }, '↑'),
             h(Button, { onClick: () => move(index, 1), title: t('down'), disabled: index === apps.length - 1 }, '↓'),
             h(Button, { onClick: () => tryApp(app), disabled: busy === `test:${app.id}` }, t('test')),
+            h(Button, {
+              onClick: () => persist(apps, defaultAppId === app.id ? '' : app.id),
+              title: t('setDefault'),
+              'aria-pressed': defaultAppId === app.id,
+            }, defaultAppId === app.id ? '★' : '☆'),
             h(Toggle, {
               on: app.enabled,
               label: t('enabled'),
@@ -457,15 +469,18 @@ window.__ModuleLoader__.load({
         const t = useT();
         const [open, setOpen] = useState(false);
         const [apps, setApps] = useState(null);
+        const [defaultId, setDefaultId] = useState('');
         const [error, setError] = useState('');
         const [rect, setRect] = useState(null);
         const buttonRef = useRef(null);
         const menuRef = useRef(null);
+        const clickTimer = useRef(null);
 
         const load = useCallback(async () => {
           try {
             const state = await api('/state');
             setApps((state.apps ?? []).filter((app) => app.enabled));
+            setDefaultId(state.defaultAppId ?? '');
             setError('');
           } catch (failure) {
             setError(failure.message);
@@ -486,6 +501,49 @@ window.__ModuleLoader__.load({
             : null);
           load();
         }, [load, open]);
+
+        // A configured default makes the button a one-click launcher; the
+        // menu stays available through the click that no second click follows.
+        useEffect(() => { void load(); }, [load]);
+        useEffect(() => {
+          const onChanged = () => { void load(); };
+          window.addEventListener('dsh-open-with:changed', onChanged);
+          return () => window.removeEventListener('dsh-open-with:changed', onChanged);
+        }, [load]);
+
+        const onButtonClick = useCallback((event) => {
+          const currentTarget = event.currentTarget;
+          if (clickTimer.current) {
+            clearTimeout(clickTimer.current);
+            clickTimer.current = null;
+          }
+          clickTimer.current = window.setTimeout(() => {
+            clickTimer.current = null;
+            toggle({ currentTarget });
+          }, 220);
+        }, [toggle]);
+
+        const onButtonDoubleClick = useCallback(async (event) => {
+          if (clickTimer.current) {
+            clearTimeout(clickTimer.current);
+            clickTimer.current = null;
+          }
+          if (!defaultId) {
+            toggle({ currentTarget: event.currentTarget });
+            return;
+          }
+          setError('');
+          try {
+            await api('/launch', { appId: 'default', sessionId: props.sessionId });
+          } catch (failure) {
+            setError(`${t('failed')}: ${failure.message}`);
+            setOpen(true);
+          }
+        }, [defaultId, props.sessionId, t, toggle]);
+
+        useEffect(() => () => {
+          if (clickTimer.current) clearTimeout(clickTimer.current);
+        }, []);
 
         useEffect(() => {
           if (!open) return undefined;
@@ -558,7 +616,10 @@ window.__ModuleLoader__.load({
               style: { width: 16, height: 16, flex: 'none', borderRadius: 3 },
               onError: (event) => { event.currentTarget.style.visibility = 'hidden'; },
             }),
-            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, shortLabel(app.label))));
+            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, shortLabel(app.label)),
+            app.id === defaultId
+              ? h('span', { style: { flex: 'none', fontSize: 10, opacity: 0.7 } }, t('isDefault'))
+              : null));
           }
         }
 
@@ -570,7 +631,8 @@ window.__ModuleLoader__.load({
             title: t('openWith'),
             'aria-label': t('openWith'),
             'aria-expanded': open,
-            onClick: toggle,
+            onClick: onButtonClick,
+            onDoubleClick: onButtonDoubleClick,
           },
           h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
             h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 2 }),

@@ -117,6 +117,13 @@ spawn(executable, args.map(a => a.replaceAll('{path}', target)), {
 - `detached + unref`：DSH 关掉不影响已启动的程序。
 - 失败要可见：EXE 不存在、目标不存在、spawn 的 `error` 事件，都进 toast。
 
+### 默认应用与双击
+
+- 配置里多一个 `defaultAppId`；设置页每行的 ☆ 设置/取消它。
+- 单击标题栏图标 → 展开菜单；**双击** → 直接用默认应用打开当前目录（`POST /launch {appId:'default'}`）。
+- 没有配置默认项时，双击退化成展开菜单，不会静默失败。
+- 单击用 220ms 定时器与双击区分；菜单打开后按钮显示默认项徽标「默认」。
+
 ## 7. 设置页 UI
 
 ```

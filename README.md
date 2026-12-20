@@ -20,6 +20,7 @@ node scripts/probe-apps.mjs .     # 打印本机文件夹菜单里能导入的�
 - 扫描结果保留占位符（`{path}`），导入后按会话目录替换，不经 shell 拼接。
 - 配置存进 profile 的那一行 `config`，改动由 DSH 落盘。
 - 标题栏按钮是纯图标，下拉里每个应用带自己的图标、只显示短名（去掉「通过 / 在…中打开」）。
+- 设置里点某一行的 ☆ 把它设为默认：**双击标题栏图标**直接用这个应用打开当前工作目录；单击仍然展开下拉。
 - 设置页的启动项也带图标；设置页在导航里有自己的图标，不跟齿轮撞。
 
 `probe` 的真实输出（本机）节选：
@@ -91,6 +92,7 @@ dsh plugin --profile desktop add E:\Workplace\extension\dsh\dsh-open-with
 - [x] Host 通道：`/dsh-open-with` 前缀路由（state / scan / save / launch / test）。
 - [x] Client UI：设置页「打开方式」，以及会话标题旁、文件面板菜单的入口注册。
 - [x] 标题栏按钮在真实会话里实测通过（图标、菜单、启动）。
+- [x] 默认应用 + 双击直开：`defaultAppId` 存进配置，`/launch` 支持 `appId: 'default'`。
 - [x] 配置改动后菜单行即时刷新（保存后广播 `dsh-open-with:changed`，窗口重新获得焦点也同步）。
 - [ ] 文件面板 `…` 菜单行在真实会话里实测（该插槽当前无占用者，未能验证渲染位置）。
 
