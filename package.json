@@ -1,6 +1,6 @@
 {
   "name": "@morning-start/dsh-open-with",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Open session files, deliverables, and workspaces with external applications from DeepSeek Harness.",
   "license": "MIT",

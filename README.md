@@ -93,8 +93,8 @@ dsh plugin --profile desktop add E:\Workplace\extension\dsh\dsh-open-with
 - [x] Client UI：设置页「打开方式」，以及会话标题旁、文件面板菜单的入口注册。
 - [x] 标题栏按钮在真实会话里实测通过（图标、菜单、启动）。
 - [x] 默认应用 + 双击直开：`defaultAppId` 存进配置，`/launch` 支持 `appId: 'default'`。
-- [x] 配置改动后菜单行即时刷新（保存后广播 `dsh-open-with:changed`，窗口重新获得焦点也同步）。
-- [ ] 文件面板 `…` 菜单行在真实会话里实测（该插槽当前无占用者，未能验证渲染位置）。
+- [x] 配置改动后菜单即时刷新（保存后广播 `dsh-open-with:changed`）。
+- [x] 入口只保留会话标题栏右上角那一个按钮（标签页 `…` 菜单里的行已移除）。
 
 ## 约定
 

@@ -180,6 +180,7 @@ DSH 负责落盘、迁移和热更新。密钥类东西这里没有，不涉及 
 2. **Host 通道（已完成）**：`index.js` 注册 `/dsh-open-with` 前缀路由，负责扫描、
    保存、启动与试跑；配置走 `configEditor.edit`。
 3. **设置页（已完成）**：`settings.section` 里的一页，扫描 → 勾选 → 导入 → 排序/启停/删除。
-4. **会话入口（已注册，未实测）**：`conversation.session.header.utilities` 一个按钮，
-   以及 `sidebar.right.tab.menu.item` 每个应用一行。
+4. **会话入口**：只保留 `conversation.session.header.utilities` 里那一个按钮。
+   标签页 `…` 菜单（`sidebar.right.tab.menu.item`）的行已经移除——宿主菜单里混入
+   一串应用会让「关闭标签页」这类动作和启动应用挤在一起，得不偿失。
 5. 待办：配置变更后即时刷新菜单行；文件与 UWP 应用。

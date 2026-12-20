@@ -656,38 +656,7 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M15.5 14 H21 V19.5' }));
       }
 
-      /** One row in the file panel's tab menu: "open this workspace with X". */
-      function makeMenuRow(app) {
-        return function MenuRow(props) {
-          const t = useT();
-          const [busy, setBusy] = useState(false);
-          return h('button', {
-            type: 'button',
-            role: 'menuitem',
-            disabled: busy,
-            title: app.executable,
-            style: {
-              appearance: 'none', border: 'none', background: 'transparent',
-              color: 'var(--dsw-alias-label-primary, inherit)', textAlign: 'left',
-              padding: '8px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-              width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-              opacity: busy ? 0.6 : 1,
-            },
-            onClick: async () => {
-              setBusy(true);
-              try {
-                await api('/launch', { appId: app.id, sessionId: props.sessionId });
-              } catch (failure) {
-                window.alert(`${t('failed')}: ${failure.message}`);
-              } finally {
-                setBusy(false);
-              }
-            },
-          }, app.label);
-        };
-      }
-
-      return { SettingsSection, HeaderButton, SectionIcon, makeMenuRow };
+      return { SettingsSection, HeaderButton, SectionIcon };
     }
 
     const ID = '@morning-start/dsh-open-with';
@@ -695,7 +664,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
-        const { SettingsSection, HeaderButton, SectionIcon, makeMenuRow } = createComponents(ctx);
+        const { SettingsSection, HeaderButton, SectionIcon } = createComponents(ctx);
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
           id: 'open-with',
@@ -718,66 +687,6 @@ window.__ModuleLoader__.load({
           // The icon hole is optional; the page works without it.
         }
 
-        // The file panel's tab menu lists one row per configured app. The row
-        // set follows the Host config, so it is re-read whenever the settings
-        // page reports a save and whenever the window regains focus.
-        const rows = new Map();
-        let disposed = false;
-
-        const syncRows = async () => {
-          if (disposed) return;
-          let apps;
-          try {
-            const state = await api('/state');
-            apps = (state.apps ?? []).filter((app) => app.enabled);
-          } catch {
-            return;
-          }
-          if (disposed) return;
-          const wanted = new Set(apps.map((app) => app.id));
-          for (const [id, dispose] of rows) {
-            if (wanted.has(id)) continue;
-            try {
-              dispose();
-            } catch {
-              // Already gone with the slot.
-            }
-            rows.delete(id);
-          }
-          apps.forEach((app, index) => {
-            if (rows.has(app.id)) return;
-            try {
-              rows.set(app.id, ctx.slots.inject('sidebar.right.tab.menu.item', () => ctx.slots.register({
-                name: 'sidebar.right.tab.menu.item',
-                id: `dsh-open-with:${app.id}`,
-                order: 100 + index,
-                label: () => app.label,
-              }, makeMenuRow(app))));
-            } catch {
-              // The panel may not exist in this composition.
-            }
-          });
-        };
-
-        const onFocus = () => { void syncRows(); };
-        const onChanged = () => { void syncRows(); };
-        window.addEventListener('focus', onFocus);
-        window.addEventListener('dsh-open-with:changed', onChanged);
-        void syncRows();
-
-        ctx.effect(() => () => {
-          disposed = true;
-          window.removeEventListener('focus', onFocus);
-          window.removeEventListener('dsh-open-with:changed', onChanged);
-          for (const dispose of rows.values()) {
-            try {
-              dispose();
-            } catch {
-              // Already gone with the slot.
-            }
-          }
-          rows.clear();
-        }, 'dsh-open-with menu rows');
         void ID;
       },
     };
